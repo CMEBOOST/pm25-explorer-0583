@@ -22,6 +22,10 @@ LAST_KEY, VALUE_KEY = "AQILast", "value"          # VALUE_KEY = ความเ�
 POLLUTANT_KEYS = {"pm25": "PM25", "pm10": "PM10", "o3": "O3",
                   "co": "CO", "no2": "NO2", "so2": "SO2"}
 M_COLS = "station_id, ts, pm25, pm10, o3, co, no2, so2"
+PROVINCE_ALIASES = {
+    "\u0e01\u0e32\u0e2c\u0e2a\u0e34\u0e19\u0e18\u0e4c\u0e38": "กาฬสินธุ์",
+    "ประจวบคิรีขันธ์": "ประจวบคีรีขันธ์",
+}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS stations (
@@ -41,6 +45,21 @@ def to_num(x):
     except (TypeError, ValueError):
         return None
     return v if v >= 0 else None
+
+
+def province_from_area(area_th: str | None, station_type: str | None) -> str | None:
+    """แยกชื่อจังหวัดจาก areaTH และแก้รูปแบบที่พบใน response จริง"""
+    if station_type == "BKK":
+        return "กรุงเทพฯ"
+    if not isinstance(area_th, str) or not area_th.strip():
+        return None
+
+    province = area_th.rsplit(",", 1)[-1].strip()
+    for prefix in ("จังหวัด", "จ."):
+        if province.startswith(prefix):
+            province = province[len(prefix):].strip()
+            break
+    return PROVINCE_ALIASES.get(province, province)
 
 
 def parse_file(path: Path):
@@ -73,8 +92,10 @@ def read_raw():
         st_all += st
         m_all += m
     st = pd.DataFrame(st_all).drop_duplicates("station_id", keep="last")
-    st["province"] = st["area_th"].str.split(",").str[-1].str.strip()   # ตรวจรูปแบบข้อความพื้นที่จริง
-    # บางสถานี (เช่น stationType "BKK") ไม่มีจุลภาคใน areaTH จะได้ province ผิด -- ตรวจในขั้นที่ 5
+    st["province"] = [
+        province_from_area(area, station_type)
+        for area, station_type in zip(st["area_th"], st["station_type"])
+    ]
     m = pd.DataFrame(m_all)
     m["ts"] = pd.to_datetime(m["ts_text"], errors="coerce")
     bad = m["ts"].isna().sum()

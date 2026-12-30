@@ -1,11 +1,7 @@
-import csv
 import unittest
-from pathlib import Path
 
 from src.load_duckdb import province_from_area
-
-
-ROOT = Path(__file__).resolve().parents[1]
+from src.province_region import PROVINCE_REGION
 
 
 class ProvinceMappingTests(unittest.TestCase):
@@ -32,13 +28,8 @@ class ProvinceMappingTests(unittest.TestCase):
         self.assertIsNone(province_from_area("  ", "GROUND"))
 
     def test_region_mapping_covers_77_unique_provinces_and_six_regions(self):
-        with (ROOT / "src" / "province_region.csv").open(
-            encoding="utf-8", newline=""
-        ) as mapping_file:
-            rows = list(csv.DictReader(mapping_file))
-
-        provinces = [row["province"] for row in rows]
-        regions = {row["region"] for row in rows}
+        provinces = list(PROVINCE_REGION.keys())
+        regions = set(PROVINCE_REGION.values())
 
         self.assertEqual(len(provinces), 77)
         self.assertEqual(len(set(provinces)), 77)

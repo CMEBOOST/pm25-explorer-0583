@@ -10,10 +10,14 @@ from pathlib import Path
 import duckdb
 import pandas as pd
 
+try:
+    from src.province_region import PROVINCE_REGION
+except ImportError:
+    from province_region import PROVINCE_REGION
+
 ROOT = Path(__file__).resolve().parents[1]
 RAW_DIR, SAMPLE_DIR = ROOT / "data" / "raw", ROOT / "data" / "sample"
 DB_PATH = ROOT / "data" / "pm25.duckdb"
-REGION_CSV = ROOT / "src" / "province_region.csv"
 
 # จับคู่ key จากตารางในสัปดาห์ที่ 3 -- แก้ให้ตรงกับ response จริง อย่าเชื่อค่าในเอกสาร
 STATION_KEYS = {"station_id": "stationID", "name_th": "nameTH", "name_en": "nameEN",
@@ -141,7 +145,8 @@ def main():
         upsert(con, *read_raw())
 
     # เติมภาคจาก mapping
-    con.register("region_map", pd.read_csv(REGION_CSV))
+    region_df = pd.DataFrame(PROVINCE_REGION.items(), columns=["province", "region"])
+    con.register("region_map", region_df)
     con.execute("""UPDATE stations SET region = r.region FROM region_map r
                    WHERE stations.province = r.province""")
 
